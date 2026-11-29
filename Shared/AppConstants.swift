@@ -5,6 +5,7 @@ enum AppConstants {
     static let bundleID = "com.trollclip.app"
     static let keyboardBundleID = "com.trollclip.app.keyboard"
     static let urlScheme = "trollclip"
+    static let latestReleaseAPIURL = "https://api.github.com/repos/Leozkennedy/TrollClip-/releases/latest"
 
     /// System-wide Darwin notification posted by iOS when the pasteboard changes.
     static let darwinClipboardChangedNotification = "com.apple.pasteboard.notify.changed"

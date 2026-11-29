@@ -9,6 +9,7 @@ private struct SharePayload: Identifiable {
 struct HistoryView: View {
     @EnvironmentObject private var store: ClipboardStore
     @EnvironmentObject private var monitor: BackgroundClipboardMonitor
+    @EnvironmentObject private var updater: UpdateChecker
 
     @State private var selectedFilter: ClipFilter = .all
     @State private var searchText = ""
@@ -26,6 +27,10 @@ struct HistoryView: View {
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
                     headerControls
+
+                    if updater.shouldShowBanner, let update = updater.availableUpdate {
+                        updateBanner(for: update)
+                    }
 
                     if visibleItems.isEmpty {
                         emptyStateView
@@ -144,6 +149,44 @@ struct HistoryView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    private func updateBanner(for update: AppUpdateInfo) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundColor(.white)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Actualización disponible")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white)
+                Text("Build #\(update.buildNumber) lista para TrollStore")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(Color.white.opacity(0.9))
+            }
+
+            Spacer()
+
+            Button("Actualizar") {
+                updater.installUpdateInTrollStore(update)
+            }
+            .font(.system(size: 12, weight: .bold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Color.white))
+            .foregroundColor(.blue)
+
+            Button {
+                updater.dismissBanner()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(Color.white.opacity(0.85))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color.blue)
     }
 
     private var headerControls: some View {

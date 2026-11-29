@@ -36,6 +36,7 @@ struct TrollClipApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = ClipboardStore.shared
     @StateObject private var monitor = BackgroundClipboardMonitor.shared
+    @StateObject private var updater = UpdateChecker.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -43,6 +44,7 @@ struct TrollClipApp: App {
             ContentView()
                 .environmentObject(store)
                 .environmentObject(monitor)
+                .environmentObject(updater)
                 .onOpenURL { url in
                     if url.scheme?.lowercased() == AppConstants.urlScheme {
                         monitor.captureOnForeground(source: "Atajo", force: true)
@@ -53,6 +55,7 @@ struct TrollClipApp: App {
             if newPhase == .active {
                 store.reloadFromDisk()
                 monitor.captureOnForeground(source: "App")
+                updater.checkForUpdatesIfNeeded()
             }
         }
     }

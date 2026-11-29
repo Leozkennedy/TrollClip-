@@ -16,6 +16,7 @@ private enum ClearConfirmMode: Identifiable {
 struct SettingsView: View {
     @EnvironmentObject private var store: ClipboardStore
     @EnvironmentObject private var monitor: BackgroundClipboardMonitor
+    @EnvironmentObject private var updater: UpdateChecker
 
     @State private var confirmClearMode: ClearConfirmMode?
     @State private var exportFile: ExportFileItem?
@@ -113,6 +114,43 @@ struct SettingsView: View {
                             .foregroundColor(store.items.isEmpty ? .secondary : .red)
                     }
                     .disabled(store.items.isEmpty)
+                }
+
+                Section(
+                    header: Text("Actualizaciones (TrollStore)"),
+                    footer: Text("Activa 'URL Scheme' en TrollStore → Settings para descargar e instalar nuevas versiones con 1 toque.")
+                ) {
+                    LabeledContentRow(
+                        label: "Versión actual",
+                        value: updater.currentVersionLabel
+                    )
+
+                    if let update = updater.availableUpdate {
+                        Button {
+                            updater.installUpdateInTrollStore(update)
+                        } label: {
+                            Label("Instalar Build #\(update.buildNumber) en TrollStore", systemImage: "arrow.down.circle.fill")
+                        }
+                    }
+
+                    Button {
+                        updater.checkForUpdates(userInitiated: true)
+                    } label: {
+                        HStack {
+                            Label("Buscar actualización", systemImage: "arrow.clockwise")
+                            Spacer()
+                            if updater.isChecking {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(updater.isChecking)
+
+                    if let status = updater.statusMessage {
+                        Text(status)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                 }
 
                 Section(header: Text("Diagnóstico")) {
