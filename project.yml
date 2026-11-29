@@ -1,0 +1,63 @@
+name: TrollClip
+options:
+  bundleIdPrefix: com.trollclip
+  developmentLanguage: es
+  deploymentTarget:
+    iOS: "14.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+
+targets:
+  TrollClip:
+    type: application
+    platform: iOS
+    sources:
+      - path: TrollClip
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: Shared
+    dependencies:
+      - target: TrollClipKeyboard
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.trollclip.app
+        PRODUCT_NAME: TrollClip
+        PRODUCT_MODULE_NAME: TrollClip
+        INFOPLIST_FILE: TrollClip/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TrollClip/TrollClip.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: TrollClip/TrollClip-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+
+  TrollClipKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TrollClipKeyboard
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.trollclip.app.keyboard
+        PRODUCT_NAME: TrollClipKeyboard
+        PRODUCT_MODULE_NAME: TrollClipKeyboard
+        INFOPLIST_FILE: TrollClipKeyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TrollClipKeyboard/TrollClipKeyboard.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: "NO"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"

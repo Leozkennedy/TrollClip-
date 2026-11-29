@@ -1,0 +1,86 @@
+name: Build TrollClip (TrollStore TIPA)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen and ldid
+        run: brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build TrollClip and Keyboard Extension (iphoneos)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project TrollClip.xcodeproj \
+            -scheme TrollClip \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package and sign with ldid for TrollStore (.tipa)
+        run: |
+          set -euo pipefail
+
+          APP_PATH="build/Build/Products/Release-iphoneos/TrollClip.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: TrollClip.app not found at $APP_PATH"
+            find build -maxdepth 5
+            exit 1
+          fi
+
+          rm -rf Payload TrollClip.tipa TrollClip.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+
+          # Remove any empty/partial _CodeSignature folders produced by xcodebuild
+          find Payload -name "_CodeSignature" -type d -exec rm -rf {} +
+
+          # Sign embedded frameworks/dylibs first if present
+          if [ -d "Payload/TrollClip.app/Frameworks" ]; then
+            find "Payload/TrollClip.app/Frameworks" -maxdepth 1 \( -name "*.dylib" -o -name "*.framework" \) -exec ldid -S {} \;
+          fi
+
+          # Sign Keyboard App Extension binary first (inside-out)
+          APPEX_BIN="Payload/TrollClip.app/PlugIns/TrollClipKeyboard.appex/TrollClipKeyboard"
+          if [ ! -f "$APPEX_BIN" ]; then
+            echo "Error: Keyboard extension binary not found at $APPEX_BIN"
+            find Payload -maxdepth 4
+            exit 1
+          fi
+          ldid -STrollClipKeyboard/TrollClipKeyboard.entitlements "$APPEX_BIN"
+
+          # Sign Main App binary second
+          APP_BIN="Payload/TrollClip.app/TrollClip"
+          ldid -STrollClip/TrollClip.entitlements "$APP_BIN"
+
+          echo "=== Main App Entitlements ==="
+          ldid -e "$APP_BIN"
+          echo "=== Keyboard Extension Entitlements ==="
+          ldid -e "$APPEX_BIN"
+
+          zip -r -y TrollClip.tipa Payload
+
+      - name: Upload TrollClip.tipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollClip-TIPA
+          path: TrollClip.tipa
+          if-no-files-found: error
