@@ -12,7 +12,7 @@ struct ActivityView: UIViewControllerRepresentable {
 }
 
 struct ClipEditorSheet: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.presentationMode) private var presentationMode
 
     let title: String
     @State private var text: String
@@ -53,13 +53,13 @@ struct ClipEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar") {
-                        dismiss()
+                        presentationMode.wrappedValue.dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
                         onSave(text, pinItem)
-                        dismiss()
+                        presentationMode.wrappedValue.dismiss()
                     }
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
