@@ -26,8 +26,8 @@ struct SettingsView: View {
         NavigationView {
             Form {
                 Section(
-                    header: Text("Captura y Segundo Plano"),
-                    footer: Text("El monitor en segundo plano usa audio silencioso para escuchar cambios del sistema. El teclado TrollClip captura automáticamente cualquier cambio al abrirse.")
+                    header: Text("Captura Automática en Segundo Plano"),
+                    footer: Text("Activado por defecto usando permisos de TrollStore para guardar automáticamente todo lo que copies en cualquier app (incluso usando el teclado normal de Apple). Solo evita cerrar TrollClip deslizando hacia arriba en el selector de apps.")
                 ) {
                     Toggle(
                         "Monitor en segundo plano",

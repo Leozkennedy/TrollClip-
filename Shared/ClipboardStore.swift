@@ -99,6 +99,9 @@ final class ClipboardStore: ObservableObject {
         }
         self.autoCaptureOnKeyboard = defaults.bool(forKey: AppConstants.DefaultsKey.autoCaptureOnKeyboard)
 
+        if defaults.object(forKey: AppConstants.DefaultsKey.backgroundMonitorEnabled) == nil {
+            defaults.set(true, forKey: AppConstants.DefaultsKey.backgroundMonitorEnabled)
+        }
         self.backgroundMonitorEnabled = defaults.bool(forKey: AppConstants.DefaultsKey.backgroundMonitorEnabled)
         self.notifyOnBackgroundCapture = defaults.bool(forKey: AppConstants.DefaultsKey.notifyOnBackgroundCapture)
 
@@ -152,6 +155,11 @@ final class ClipboardStore: ObservableObject {
 
         // Checking hasStrings/hasURLs avoids reading empty/non-text payloads unnecessarily.
         guard pasteboard.hasStrings || pasteboard.hasURLs else {
+            if pasteboard.numberOfItems > 0 {
+                // Non-text content (e.g. image); advance changeCount so background checks do not re-poll it.
+                lastCapturedChangeCount = currentChangeCount
+                hasPendingBackgroundChange = false
+            }
             return .emptyOrDenied
         }
 

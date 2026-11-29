@@ -14,6 +14,8 @@ final class BackgroundClipboardMonitor: ObservableObject {
     private var audioPlayer: AVAudioPlayer?
     private var darwinToken: Int32 = 0
     private var isDarwinRegistered = false
+    private var pendingDarwinWorkItem: DispatchWorkItem?
+    private var changeCountTimer: Timer?
     private var lastNotificationDate: Date = .distantPast
     private var cancellables = Set<AnyCancellable>()
     private let store = ClipboardStore.shared
@@ -37,6 +39,14 @@ final class BackgroundClipboardMonitor: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] notification in
                 self?.handleAudioInterruption(notification)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self = self, self.store.backgroundMonitorEnabled else { return }
+                self.startSilentAudioSession()
             }
             .store(in: &cancellables)
 
@@ -80,11 +90,20 @@ final class BackgroundClipboardMonitor: ObservableObject {
         }
     }
 
-    // MARK: - Background Audio + Darwin Notification
+    // MARK: - Background Audio + Darwin Notification + Lightweight ChangeCount Check
 
     private func startBackgroundMonitor() {
         guard !isBackgroundMonitorActive else { return }
 
+        startSilentAudioSession()
+        registerDarwinClipboardObserver()
+        startChangeCountHeartbeat()
+
+        isBackgroundMonitorActive = true
+        lastStatusMessage = "Captura automática activa"
+    }
+
+    private func startSilentAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -100,13 +119,28 @@ final class BackgroundClipboardMonitor: ObservableObject {
         } catch {
             lastStatusMessage = "No se pudo iniciar audio silencioso: \(error.localizedDescription)"
         }
+    }
 
-        registerDarwinClipboardObserver()
-        isBackgroundMonitorActive = true
-        lastStatusMessage = "Monitor activo en 2º plano"
+    private func startChangeCountHeartbeat() {
+        changeCountTimer?.invalidate()
+        let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
+            guard let self = self, self.store.backgroundMonitorEnabled else { return }
+            let currentCount = UIPasteboard.general.changeCount
+            if currentCount != self.store.lastCapturedChangeCount {
+                self.scheduleDarwinClipboardRead()
+            }
+        }
+        timer.tolerance = 0.4
+        RunLoop.main.add(timer, forMode: .common)
+        changeCountTimer = timer
     }
 
     private func stopBackgroundMonitor() {
+        pendingDarwinWorkItem?.cancel()
+        pendingDarwinWorkItem = nil
+        changeCountTimer?.invalidate()
+        changeCountTimer = nil
+
         audioPlayer?.stop()
         audioPlayer = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -126,7 +160,7 @@ final class BackgroundClipboardMonitor: ObservableObject {
 
         let status = AppConstants.darwinClipboardChangedNotification.withCString { cName in
             notify_register_dispatch(cName, &darwinToken, DispatchQueue.main) { [weak self] _ in
-                self?.handleDarwinClipboardNotification()
+                self?.scheduleDarwinClipboardRead()
             }
         }
 
@@ -135,19 +169,26 @@ final class BackgroundClipboardMonitor: ObservableObject {
         }
     }
 
-    private func handleDarwinClipboardNotification() {
-        backgroundEventsDetected += 1
+    private func scheduleDarwinClipboardRead() {
+        pendingDarwinWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            self?.handleDarwinClipboardNotification()
+        }
+        pendingDarwinWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: item)
+    }
 
+    private func handleDarwinClipboardNotification() {
         let appState = UIApplication.shared.applicationState
-        let source = appState == .active ? "App" : "Segundo plano"
+        let source = appState == .active ? "App" : "Automático"
         let outcome = store.captureFromPasteboard(source: source, force: false)
 
         switch outcome {
         case .captured, .bumped:
-            lastStatusMessage = "Capturado automáticamente (\(source))"
+            backgroundEventsDetected += 1
+            lastStatusMessage = "Capturado automáticamente"
         case .emptyOrDenied where appState != .active:
-            // On iOS 16+, reading UIPasteboard while backgrounded may be blocked by the system.
-            // Mark pending so the Keyboard Extension or next foreground activation captures it.
+            backgroundEventsDetected += 1
             store.hasPendingBackgroundChange = true
             lastStatusMessage = "Cambio detectado (pendiente de lectura)"
             if store.notifyOnBackgroundCapture {
@@ -165,7 +206,7 @@ final class BackgroundClipboardMonitor: ObservableObject {
 
         let content = UNMutableNotificationContent()
         content.title = "Nuevo texto copiado"
-        content.body = "Toca para guardarlo en TrollClip o abre el teclado TrollClip."
+        content.body = "Toca para guardarlo en TrollClip."
         content.userInfo = ["action": "capture"]
 
         let request = UNNotificationRequest(

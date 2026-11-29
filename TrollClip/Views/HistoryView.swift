@@ -151,9 +151,9 @@ struct HistoryView: View {
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(monitor.isBackgroundMonitorActive ? Color.green : Color.secondary)
+                        .fill(monitor.isBackgroundMonitorActive ? Color.green : Color.orange)
                         .frame(width: 8, height: 8)
-                    Text(monitor.isBackgroundMonitorActive ? "Monitor 2º plano activo" : "Captura al abrir + Teclado")
+                    Text(monitor.isBackgroundMonitorActive ? "Captura automática activa (cualquier app)" : "Captura en 2º plano pausada")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -161,7 +161,13 @@ struct HistoryView: View {
 
                 Spacer()
 
-                if #available(iOS 16.0, *) {
+                if !monitor.isBackgroundMonitorActive {
+                    Button("Activar") {
+                        monitor.setBackgroundMonitorEnabled(true)
+                        showToast("Monitor automático activado")
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                } else if #available(iOS 16.0, *) {
                     PasteButton(payloadType: String.self) { strings in
                         guard let text = strings.first,
                               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

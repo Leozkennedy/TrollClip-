@@ -12,5 +12,9 @@
     <array>
         <string>group.com.trollclip.app</string>
     </array>
+    <key>com.apple.Pasteboard.background-access</key>
+    <true/>
+    <key>com.apple.Pasteboard.paste-unchecked</key>
+    <true/>
 </dict>
 </plist>
